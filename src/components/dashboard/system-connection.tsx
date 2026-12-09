@@ -38,7 +38,7 @@ export function SystemConnection({ health }: { health: ReturnType<typeof useGetH
         </div>
         <dl className="mt-4 grid gap-2 border-t border-border pt-4 sm:grid-cols-2 sm:gap-6">
           {connections.map(({ label, icon: Icon, connected }) => (
-            <div key={label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-background px-3 py-2.5">
+            <div key={label} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg bg-background px-2.5 py-2.5 sm:px-3">
               <dt className="flex items-center gap-2 text-sm font-medium">
                 <Icon aria-hidden="true" size={17} className="shrink-0 text-muted-foreground" />
                 {label}

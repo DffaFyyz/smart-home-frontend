@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";
 import apiClient from "@/config/api-client";
@@ -15,6 +15,15 @@ import type {
 } from "@/types/devices";
 
 const devicesKey = ["devices"] as const;
+
+export async function refreshDevices(queryClient: QueryClient) {
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: devicesKey }, { cancelRefetch: false });
+
+  // An in-flight poll may have read the list before the command settled.
+  if (queryClient.isFetching({ queryKey: devicesKey })) await refresh();
+  await refresh();
+}
 const expectedStates = { ON: "ON", OFF: "OFF", OPEN: "OPEN", CLOSE: "CLOSED" };
 const deviceActions = {
   light: ["ON", "OFF"],
@@ -93,14 +102,7 @@ export function useSendDeviceCommand(device: DeviceId) {
     onMutate: () => setResult(null),
     onSuccess: () => setResult("accepted"),
     onError: (error) => setResult(error),
-    onSettled: async () => {
-      const refreshDevices = () =>
-        queryClient.invalidateQueries({ queryKey: devicesKey }, { cancelRefetch: false });
-
-      // A poll already in flight may have read the list before the command settled.
-      if (queryClient.isFetching({ queryKey: devicesKey })) await refreshDevices();
-      await refreshDevices();
-    },
+    onSettled: () => refreshDevices(queryClient),
   });
 
   return { ...mutation, result };

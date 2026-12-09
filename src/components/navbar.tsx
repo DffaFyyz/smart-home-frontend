@@ -16,12 +16,14 @@ export default function Navbar() {
 
   useEffect(() => {
     const updateHash = () => setHash(window.location.hash);
+    // On a direct link, the target does not exist until React renders it.
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     window.addEventListener("hashchange", updateHash);
     return () => window.removeEventListener("hashchange", updateHash);
   }, []);
 
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-card">
+    <header className="sticky top-0 z-20 border-b border-border bg-card">
       <nav
         aria-label="Main navigation"
         className="page-container grid grid-cols-[1fr_auto] items-center gap-x-3 py-2 md:min-h-[4.5rem] md:grid-cols-[1fr_auto_1fr]"

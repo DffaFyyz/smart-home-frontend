@@ -13,6 +13,13 @@ const powerActions = {
   inactive: { action: "OFF", label: "Off" },
 } as const;
 
+// Wokwi publishes temperature and humidity about every five seconds.
+const sensorStaleAfterMs = 30_000;
+
+function isStaleReading(timestamp: string | null | undefined, checkedAt: number) {
+  return !!timestamp && checkedAt - Date.parse(timestamp) >= sensorStaleAfterMs;
+}
+
 const devices = [
   { id: "light", title: "Light", description: "Lighting", icon: Lightbulb, actions: powerActions },
   { id: "fan", title: "Fan", description: "Ventilation", icon: Fan, actions: powerActions },
@@ -66,12 +73,11 @@ export default function HomePage() {
         : null;
 
   return (
-    <main className="page-container space-y-8 pb-16 pt-10 sm:space-y-10 sm:pt-14">
+    <main id="main-content" tabIndex={-1} className="page-container space-y-8 pb-16 pt-10 sm:space-y-10 sm:pt-14">
       <section
         id="overview"
         tabIndex={-1}
         aria-labelledby="overview-heading"
-        className="dashboard-section"
       >
         <h1 id="overview-heading" className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Home Overview
@@ -89,11 +95,11 @@ export default function HomePage() {
           title="Environment"
           description="Latest sensor readings from your home."
         />
-        {sensorNotice ? (
-          <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">
-            {sensorNotice}
-          </p>
-        ) : null}
+        <div role="status">
+          {sensorNotice ? (
+            <p className="mt-2 text-sm font-medium text-muted-foreground">{sensorNotice}</p>
+          ) : null}
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SensorCard
             title="Temperature"
@@ -101,6 +107,7 @@ export default function HomePage() {
             unit="°C"
             value={readings?.temperature.value}
             lastUpdatedAt={readings?.temperature.lastUpdatedAt}
+            stale={isStaleReading(readings?.temperature.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
           />
           <SensorCard
             title="Humidity"
@@ -108,6 +115,7 @@ export default function HomePage() {
             unit="%"
             value={readings?.humidity.value}
             lastUpdatedAt={readings?.humidity.lastUpdatedAt}
+            stale={isStaleReading(readings?.humidity.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
           />
           <SensorCard
             title="Motion"
@@ -118,17 +126,17 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="devices" tabIndex={-1} aria-labelledby="devices-heading" className="dashboard-section">
+      <section id="devices" tabIndex={-1} aria-labelledby="devices-heading">
         <SectionHeading
           id="devices-heading"
           title="My Devices"
           description="Last reported states and controls for your devices."
         />
-        {deviceNotice ? (
-          <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">
-            {deviceNotice}
-          </p>
-        ) : null}
+        <div role="status">
+          {deviceNotice ? (
+            <p className="mt-2 text-sm font-medium text-muted-foreground">{deviceNotice}</p>
+          ) : null}
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {devices.map(({ id, ...device }) => {
             const report = reportedDevices?.find((entry) => entry.id === id);
@@ -145,7 +153,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      <VoiceAssistantPanel />
+      <VoiceAssistantPanel
+        backendAvailable={!!health.data && !health.isError && !health.isPaused}
+        controlsUnavailable={unavailableReason}
+        reports={reportedDevices}
+        reportsUnavailable={!health.data || health.isError || health.isPaused || devicesUnavailable}
+      />
     </main>
   );
 }

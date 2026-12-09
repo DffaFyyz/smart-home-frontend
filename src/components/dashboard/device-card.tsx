@@ -45,6 +45,7 @@ export function DeviceCard({
   const isActive = reportedState === "ON" || reportedState === "OPEN";
   const isPending = lastCommand?.status === "pending_device_confirmation";
   const controlsDisabled = !!unavailableReason || isPending || command.isPending;
+  const stateLabel = reportedState ? stateLabels[reportedState] : "Not synced";
   const error = command.result instanceof Error ? getDeviceCommandError(command.result) : null;
   let progress = "";
   if (command.isPending && command.result === null) {
@@ -55,7 +56,7 @@ export function DeviceCard({
     progress = "Checking…";
   }
   const timeout = !progress && lastCommand?.status === "timeout"
-    ? "The device did not confirm the last command in time. The actual device state may have changed."
+    ? "No confirmation in time. The device may still have changed."
     : null;
   const detailLabel = unavailableReason
     ? "Unavailable"
@@ -87,9 +88,9 @@ export function DeviceCard({
             aria-label={title}
             aria-checked={isActive}
             aria-describedby={statusId}
-            disabled={controlsDisabled}
+            aria-disabled={controlsDisabled}
             onClick={() => void sendCommand((isActive ? actions.inactive : actions.active).action)}
-            className="grid h-11 w-11 place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-70"
+            className="grid size-11 touch-manipulation place-items-center rounded-full aria-disabled:cursor-not-allowed aria-disabled:opacity-70 aria-[disabled=false]:hover:brightness-110"
           >
             <span
               aria-hidden="true"
@@ -112,7 +113,7 @@ export function DeviceCard({
                 aria-describedby={statusId}
                 disabled={controlsDisabled}
                 onClick={() => void sendCommand(action)}
-                className="!min-h-8 !px-2.5 !text-xs"
+                className="!min-h-8 min-w-11 touch-manipulation !px-2.5 !text-xs [@media(pointer:coarse)]:!min-h-11"
               >
                 {label}
               </Button>
@@ -122,33 +123,31 @@ export function DeviceCard({
       </div>
       <h3 className="mt-3 font-semibold">{title}</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
-      <div className="mt-3 flex min-h-8 items-center justify-between gap-2 border-t border-border pt-2">
-        <StatusIndicator tone={isActive ? "positive" : "neutral"}>
-          {reportedState ? stateLabels[reportedState] : "Not synced"}
-        </StatusIndicator>
-        <details className="relative">
-          <summary
-            aria-label={`${title}: ${detailLabel === "Details" ? "details" : `${detailLabel}, show details`}`}
-            className={`flex min-h-6 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded text-xs font-medium [&::-webkit-details-marker]:hidden ${
-              showErrorWarning
-                ? "text-amber-800 dark:text-amber-300"
-                : "text-muted-foreground"
+      <details className="mt-3 border-t border-border pt-2">
+        <summary
+          aria-label={`${title}: ${stateLabel}, ${detailLabel === "Details" ? "details" : `${detailLabel}, show details`}`}
+          className="flex min-h-7 cursor-pointer touch-manipulation list-none items-center justify-between gap-2 rounded hover:bg-background [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
+        >
+          <StatusIndicator tone={isActive ? "positive" : "neutral"}>{stateLabel}</StatusIndicator>
+          <span
+            className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${
+              showErrorWarning ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground"
             }`}
           >
             {showErrorWarning
               ? <TriangleAlert size={14} aria-hidden="true" />
               : <Info size={14} aria-hidden="true" />}
             {detailLabel}
-          </summary>
-          <div className="absolute right-0 top-full z-10 mt-2 w-60 max-w-[calc(100vw-4rem)] space-y-2 rounded-lg border border-border bg-card p-3 text-sm shadow-md">
-            <LastReported timestamp={lastUpdatedAt} fallback="This device has not reported a state yet." />
-            {progress ? <p>{progress}</p> : null}
-            {unavailableReason ? <p>{unavailableReason}</p> : null}
-            {error ? <p>{error}</p> : null}
-            {timeout ? <p>{timeout}</p> : null}
-          </div>
-        </details>
-      </div>
+          </span>
+        </summary>
+        <div className="mt-2 space-y-2 rounded-lg bg-background p-3 text-sm">
+          <LastReported timestamp={lastUpdatedAt} fallback="Awaiting first report." />
+          {progress ? <p>{progress}</p> : null}
+          {unavailableReason ? <p>{unavailableReason}</p> : null}
+          {error ? <p>{error}</p> : null}
+          {timeout ? <p>{timeout}</p> : null}
+        </div>
+      </details>
       <p id={statusId} role="status" className="sr-only">
         {[
           !reportedState && "This device has not reported a state yet.",

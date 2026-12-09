@@ -9,6 +9,7 @@ interface SensorCardProps {
   value?: number | MotionState | null;
   unit?: "°C" | "%";
   lastUpdatedAt?: string | null;
+  stale?: boolean;
 }
 
 export function SensorCard({
@@ -17,6 +18,7 @@ export function SensorCard({
   value = null,
   unit,
   lastUpdatedAt,
+  stale = false,
 }: SensorCardProps) {
   const displayValue =
     value === "DETECTED" ? "Detected" : value === "CLEAR" ? "Clear" : value ?? "—";
@@ -27,13 +29,13 @@ export function SensorCard({
         <Icon aria-hidden="true" size={19} className="shrink-0 text-accent-foreground" />
         {title}
       </h3>
-      <p className="mb-1 mt-4 min-h-9 text-3xl font-semibold tabular-nums tracking-tight">
+      <p className="mb-1 mt-4 min-h-9 break-words text-3xl font-semibold tabular-nums tracking-tight">
         {displayValue}
         {typeof value === "number" && unit ? (
           <span className="ml-1 text-lg font-medium text-muted-foreground">{unit}</span>
         ) : null}
       </p>
-      <LastReported timestamp={lastUpdatedAt} fallback="Awaiting data" />
+      <LastReported timestamp={lastUpdatedAt} fallback="Awaiting data" stale={stale} />
     </Card>
   );
 }

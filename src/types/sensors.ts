@@ -2,7 +2,7 @@ import type { ApiDataResponse } from "@/types/api";
 
 export type MotionState = "DETECTED" | "CLEAR";
 
-interface SensorReading<T> {
+export interface SensorReading<T> {
   value: T | null;
   lastUpdatedAt: string | null;
 }
