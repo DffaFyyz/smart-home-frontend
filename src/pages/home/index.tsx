@@ -1,21 +1,70 @@
 import { DoorClosed, Droplets, Fan, Lightbulb, Radar, Thermometer } from "lucide-react";
+import { useGetDevices } from "@/api/devices/queries";
+import { useGetHealth } from "@/api/health/queries";
+import { useGetSensors } from "@/api/sensors/queries";
 import { DeviceCard } from "@/components/dashboard/device-card";
 import { SensorCard } from "@/components/dashboard/sensor-card";
 import { SystemConnection } from "@/components/dashboard/system-connection";
 import { VoiceAssistantPanel } from "@/components/dashboard/voice-assistant-panel";
 import { SectionHeading } from "@/components/ui/section-heading";
 
-const powerActions = [
-  { action: "ON", label: "ON" },
-  { action: "OFF", label: "OFF" },
-] as const;
+const powerActions = {
+  active: { action: "ON", label: "On" },
+  inactive: { action: "OFF", label: "Off" },
+} as const;
 
-const doorActions = [
-  { action: "OPEN", label: "Open" },
-  { action: "CLOSE", label: "Close" },
+const devices = [
+  { id: "light", title: "Light", description: "Lighting", icon: Lightbulb, actions: powerActions },
+  { id: "fan", title: "Fan", description: "Ventilation", icon: Fan, actions: powerActions },
+  {
+    id: "door",
+    title: "Front Door",
+    description: "Access control",
+    icon: DoorClosed,
+    actions: {
+      active: { action: "OPEN", label: "Open" },
+      inactive: { action: "CLOSE", label: "Close" },
+    },
+  },
 ] as const;
 
 export default function HomePage() {
+  const health = useGetHealth();
+  const sensorsQuery = useGetSensors();
+  const devicesQuery = useGetDevices();
+  const readings = sensorsQuery.data?.data;
+  const reportedDevices = devicesQuery.data?.data;
+  const sensorsUnavailable = sensorsQuery.isError || sensorsQuery.isPaused;
+  const devicesUnavailable = devicesQuery.isError || devicesQuery.isPaused;
+  let unavailableReason: string | null = null;
+  if (health.isError || health.isPaused) {
+    unavailableReason = "Controls unavailable: backend connection could not be verified.";
+  } else if (!health.data) {
+    unavailableReason = "Checking connection before enabling controls…";
+  } else if (!health.data.mqtt.connected || devicesQuery.data?.mqtt.connected === false) {
+    unavailableReason = "Controls unavailable: MQTT broker disconnected.";
+  } else if (devicesUnavailable || !reportedDevices) {
+    unavailableReason = "Controls unavailable: device status could not be verified.";
+  }
+  const sensorNotice = sensorsUnavailable
+    ? readings
+      ? "Sensor updates unavailable. Showing last known readings."
+      : "Sensor readings unavailable. Retrying automatically."
+    : sensorsQuery.isPending
+      ? "Loading sensor readings…"
+      : sensorsQuery.data?.mqtt.connected === false
+        ? "MQTT broker disconnected. Showing last known readings."
+        : null;
+  const deviceNotice = devicesUnavailable
+    ? reportedDevices
+      ? "Device updates unavailable. Showing last known states."
+      : "Device states unavailable. Retrying automatically."
+    : devicesQuery.isPending
+      ? "Loading device states…"
+      : devicesQuery.data?.mqtt.connected === false
+        ? "MQTT broker disconnected. Showing last known states."
+        : null;
+
   return (
     <main className="page-container space-y-8 pb-16 pt-10 sm:space-y-10 sm:pt-14">
       <section
@@ -32,7 +81,7 @@ export default function HomePage() {
         </p>
       </section>
 
-      <SystemConnection />
+      <SystemConnection health={health} />
 
       <section id="environment" aria-labelledby="environment-heading">
         <SectionHeading
@@ -40,10 +89,32 @@ export default function HomePage() {
           title="Environment"
           description="Latest sensor readings from your home."
         />
+        {sensorNotice ? (
+          <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">
+            {sensorNotice}
+          </p>
+        ) : null}
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <SensorCard title="Temperature" icon={Thermometer} unit="°C" />
-          <SensorCard title="Humidity" icon={Droplets} unit="%" />
-          <SensorCard title="Motion" icon={Radar} />
+          <SensorCard
+            title="Temperature"
+            icon={Thermometer}
+            unit="°C"
+            value={readings?.temperature.value}
+            lastUpdatedAt={readings?.temperature.lastUpdatedAt}
+          />
+          <SensorCard
+            title="Humidity"
+            icon={Droplets}
+            unit="%"
+            value={readings?.humidity.value}
+            lastUpdatedAt={readings?.humidity.lastUpdatedAt}
+          />
+          <SensorCard
+            title="Motion"
+            icon={Radar}
+            value={readings?.motion.value}
+            lastUpdatedAt={readings?.motion.lastUpdatedAt}
+          />
         </div>
       </section>
 
@@ -53,10 +124,24 @@ export default function HomePage() {
           title="My Devices"
           description="Last reported states and controls for your devices."
         />
+        {deviceNotice ? (
+          <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">
+            {deviceNotice}
+          </p>
+        ) : null}
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <DeviceCard title="Light" icon={Lightbulb} actions={powerActions} />
-          <DeviceCard title="Fan" icon={Fan} actions={powerActions} />
-          <DeviceCard title="Front Door" icon={DoorClosed} actions={doorActions} />
+          {devices.map(({ id, ...device }) => {
+            const report = reportedDevices?.find((entry) => entry.id === id);
+            return (
+              <DeviceCard
+                key={id}
+                id={id}
+                {...device}
+                report={report}
+                unavailableReason={unavailableReason}
+              />
+            );
+          })}
         </div>
       </section>
 
