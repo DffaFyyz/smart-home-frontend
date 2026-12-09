@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: #f4f7f8;
+    --card: #ffffff;
+    --primary: #138a80;
+    --foreground: #172c32;
+    --muted-foreground: #61747a;
+    --border: #dfe7e9;
+    --accent: #e5f3f1;
+    --accent-foreground: #087368;
+    --action: #0e756d;
+    --action-hover: #0b675f;
+    --action-foreground: #ffffff;
+    --radius: 0.875rem;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    --background: #111b20;
+    --card: #1c292e;
+    --primary: #5dd5c8;
+    --foreground: #f0f5f5;
+    --muted-foreground: #9cafb5;
+    --border: #304148;
+    --accent: #243f3f;
+    --accent-foreground: var(--primary);
+    --action: var(--primary);
+    --action-hover: #7bdfd4;
+    --action-foreground: #10282b;
+  }
+
+  body {
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-5xl px-5 sm:px-8;
+  }
+
+  .dashboard-section {
+    @apply scroll-mt-36 md:scroll-mt-24;
+  }
+}

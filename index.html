@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Home</title>
+    <script>
+      // Apply the theme before React renders to avoid a flash on reload.
+      let savedTheme;
+      try {
+        savedTheme = localStorage.getItem("homesync.theme");
+      } catch {
+        // Use light mode when storage is unavailable.
+      }
+      document.documentElement.classList.toggle("dark", savedTheme === "dark");
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
