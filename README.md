@@ -84,10 +84,11 @@ voice previews share the monitoring socket and stay in the recording tab.
 
 ## Browser Voice Assistant
 
-Run Express with the local Phase 4.5.2 changes, Mosquitto, and the Python
-speech service with `POST /transcribe/partial`. From the
-Python/ESP32 repository, install `requirements.txt` in the project's virtual
-environment and start Faster-Whisper through FastAPI:
+Run Express, Mosquitto, and the Python speech service as described in the
+[system setup guide](https://github.com/Arthurchrst/Speech-Reconition-and-Embedded-System-Project#run-the-homesync-dashboard).
+From `main` in the Python/ESP32 repository, use its Python 3.13 virtual
+environment to install `requirements.txt` and start Faster-Whisper through
+FastAPI:
 
 ```sh
 .venv/bin/python -m pip install -r requirements.txt
@@ -238,9 +239,12 @@ backend, and the frontend as above. Then:
   guarantee exactly-once delivery.
 - Voice requires microphone permission and a supported MediaRecorder format.
   Live preview also needs Web Audio and AudioWorklet (current Chrome, Edge,
-  Firefox, or Safari). If those APIs cannot start, recording and final
-  transcription are still available. Recognition is English-only and accepts
-  one standalone command per clip.
+   Firefox, or Safari). If those APIs cannot start, recording and final
+   transcription are still available. Recognition is English-only and accepts
+   one standalone command per clip.
+- In integration tests with synthesized audio, Whisper misheard "Turn on
+  the fan" and HomeSync sent no command. "Switch the fan on" worked with
+  the test fixture. Verify both phrases with the microphone used for the demo.
 
 ## Source layout
 
