@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { memo, useEffect, useState } from "react";
 import { LastReported } from "@/components/dashboard/last-reported";
 import type { MotionState } from "@/types/sensors";
 
@@ -8,17 +9,25 @@ interface SensorReadingProps {
   value?: number | MotionState | null;
   unit?: "°C" | "%";
   lastUpdatedAt?: string | null;
-  stale?: boolean;
+  staleAfterMs?: number;
 }
 
-export function SensorReading({
+export const SensorReading = memo(function SensorReading({
   title,
   icon: Icon,
   value = null,
   unit,
   lastUpdatedAt,
-  stale = false,
+  staleAfterMs,
 }: SensorReadingProps) {
+  const [expiredTimestamp, setExpiredTimestamp] = useState<string>();
+  useEffect(() => {
+    if (!lastUpdatedAt || staleAfterMs === undefined) return;
+    const remaining = Date.parse(lastUpdatedAt) + staleAfterMs - Date.now();
+    const timer = setTimeout(() => setExpiredTimestamp(lastUpdatedAt), Math.max(0, remaining));
+    return () => clearTimeout(timer);
+  }, [lastUpdatedAt, staleAfterMs]);
+  const stale = !!lastUpdatedAt && lastUpdatedAt === expiredTimestamp;
   const displayValue =
     value === "DETECTED" ? "Detected" : value === "CLEAR" ? "Clear" : value ?? "—";
 
@@ -37,4 +46,4 @@ export function SensorReading({
       <LastReported timestamp={lastUpdatedAt} fallback="Awaiting data" stale={stale} />
     </div>
   );
-}
+});

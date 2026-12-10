@@ -5,3 +5,6 @@ export const Api = {
   voiceHealth: "/voice/health",
   voiceCommand: "/voice/command",
 };
+
+export const devicesKey = ["devices"] as const;
+export const sensorsKey = ["sensors"] as const;

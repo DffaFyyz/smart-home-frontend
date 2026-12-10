@@ -3,59 +3,35 @@ import { isAxiosError } from "axios";
 import { useState } from "react";
 import apiClient from "@/config/api-client";
 import { monitoringQueryOptions } from "@/config/react-query";
-import { Api } from "@/constants/api";
+import { canPollMonitoring, monitoringPollInterval } from "@/config/socket";
+import { Api, devicesKey } from "@/constants/api";
 import type { ApiErrorResponse } from "@/types/api";
+import { isDeviceList } from "@/types/devices";
 import type {
   DeviceAction,
   DeviceCommandRequest,
   DeviceCommandResponse,
   DeviceId,
-  DeviceReport,
   DevicesResponse,
 } from "@/types/devices";
 
-const devicesKey = ["devices"] as const;
-
 export async function refreshDevices(queryClient: QueryClient) {
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: devicesKey }, { cancelRefetch: false });
+  const refresh = () => {
+    if (!canPollMonitoring()) return;
+    return queryClient.invalidateQueries({ queryKey: devicesKey }, { cancelRefetch: false });
+  };
 
   // An in-flight poll may have read the list before the command settled.
   if (queryClient.isFetching({ queryKey: devicesKey })) await refresh();
   await refresh();
 }
-const expectedStates = { ON: "ON", OFF: "OFF", OPEN: "OPEN", CLOSE: "CLOSED" };
-const deviceActions = {
-  light: ["ON", "OFF"],
-  fan: ["ON", "OFF"],
-  door: ["OPEN", "CLOSE"],
-} as const;
 
-const isTimestamp = (value: unknown) =>
-  typeof value === "string" && Number.isFinite(Date.parse(value));
-
-function isDeviceReport(report: DeviceReport) {
-  if (!report || !Object.prototype.hasOwnProperty.call(deviceActions, report.id)) return false;
-
-  const actions: readonly DeviceAction[] = deviceActions[report.id];
-  const { lastReportedState, lastUpdatedAt, lastCommand } = report;
-  return (
-    (lastReportedState === null
-      ? lastUpdatedAt === null
-      : actions.some((action) => expectedStates[action] === lastReportedState) &&
-        isTimestamp(lastUpdatedAt)) &&
-    (lastCommand === null ||
-      (!!lastCommand &&
-        actions.includes(lastCommand.action) &&
-        lastCommand.expectedState === expectedStates[lastCommand.action] &&
-        isTimestamp(lastCommand.requestedAt) &&
-        ["pending_device_confirmation", "confirmed", "timeout"].includes(lastCommand.status)))
-  );
-}
-
-export const useGetDevices = () =>
+export const useGetDevices = (live: boolean) =>
   useQuery({
     ...monitoringQueryOptions,
+    enabled: live ? false : canPollMonitoring,
+    refetchInterval: monitoringPollInterval,
+    staleTime: 0,
     queryKey: devicesKey,
     queryFn: ({ signal }) =>
       apiClient
@@ -64,10 +40,7 @@ export const useGetDevices = () =>
           if (
             data?.msg !== "success" ||
             typeof data.mqtt?.connected !== "boolean" ||
-            !Array.isArray(data.data) ||
-            data.data.length !== 3 ||
-            !data.data.every(isDeviceReport) ||
-            new Set(data.data.map(({ id }) => id)).size !== 3
+            !isDeviceList(data.data)
           ) {
             throw new Error("Invalid device list response");
           }

@@ -1,4 +1,5 @@
 import { DoorClosed, Droplets, Fan, Lightbulb, Radar, Thermometer } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { useGetDevices } from "@/api/devices/queries";
 import { useGetHealth } from "@/api/health/queries";
 import { useGetSensors } from "@/api/sensors/queries";
@@ -7,6 +8,7 @@ import { SensorReading } from "@/components/dashboard/sensor-reading";
 import { SystemConnection } from "@/components/dashboard/system-connection";
 import { VoiceAssistantPanel } from "@/components/dashboard/voice-assistant-panel";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { getSocketStatus, subscribeSocketStatus } from "@/config/socket";
 
 const powerActions = {
   active: { action: "ON", label: "On" },
@@ -15,10 +17,6 @@ const powerActions = {
 
 // Wokwi publishes temperature and humidity about every five seconds.
 const sensorStaleAfterMs = 30_000;
-
-function isStaleReading(timestamp: string | null | undefined, checkedAt: number) {
-  return !!timestamp && checkedAt - Date.parse(timestamp) >= sensorStaleAfterMs;
-}
 
 const devices = [
   { id: "light", title: "Light", icon: Lightbulb, actions: powerActions },
@@ -35,17 +33,22 @@ const devices = [
 ] as const;
 
 export default function HomePage() {
+  const socketStatus = useSyncExternalStore(subscribeSocketStatus, getSocketStatus);
+  const live = socketStatus === "Live";
   const health = useGetHealth();
-  const sensorsQuery = useGetSensors();
-  const devicesQuery = useGetDevices();
+  const sensorsQuery = useGetSensors(live);
+  const devicesQuery = useGetDevices(live);
   const readings = sensorsQuery.data?.data;
   const reportedDevices = devicesQuery.data?.data;
   const sensorsUnavailable = sensorsQuery.isError || sensorsQuery.isPaused;
   const devicesUnavailable = devicesQuery.isError || devicesQuery.isPaused;
   let unavailableReason: string | null = null;
   const backendUnavailable = health.isError || health.isPaused;
-  const brokerDisconnected = health.data?.mqtt.connected === false ||
-    devicesQuery.data?.mqtt.connected === false;
+  const mqttConnected = live
+    ? devicesQuery.data?.mqtt.connected
+    : backendUnavailable ? undefined : health.data?.mqtt.connected;
+  const brokerDisconnected = mqttConnected === false ||
+    (!live && devicesQuery.data?.mqtt.connected === false);
   if (backendUnavailable) {
     unavailableReason = "Device controls need a connection to the backend.";
   } else if (!health.data) {
@@ -55,12 +58,13 @@ export default function HomePage() {
   } else if (devicesUnavailable || !reportedDevices) {
     unavailableReason = "Device controls need an up-to-date device list.";
   }
-  const sensorNotice = sensorsUnavailable || sensorsQuery.data?.mqtt.connected === false
+  const sensorNotice = sensorsUnavailable || mqttConnected === false ||
+    (!live && (backendUnavailable || sensorsQuery.data?.mqtt.connected === false))
     ? readings && Object.values(readings).some(({ value }) => value !== null)
       ? "Showing last reported readings."
       : sensorsUnavailable && !backendUnavailable ? "Sensor readings unavailable." : null
     : sensorsQuery.isPending ? "Loading sensor readings…" : null;
-  const deviceNotice = devicesUnavailable || devicesQuery.data?.mqtt.connected === false
+  const deviceNotice = devicesUnavailable || brokerDisconnected || (!live && backendUnavailable)
     ? reportedDevices?.some(({ lastReportedState }) => lastReportedState !== null)
       ? "Showing last reported states."
       : devicesUnavailable && !backendUnavailable ? "Device states unavailable." : null
@@ -70,14 +74,14 @@ export default function HomePage() {
     <main id="main-content" tabIndex={-1} className="page-container space-y-8 pb-16 pt-6 sm:pt-10">
       <div id="overview" tabIndex={-1} className="space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Home overview</h1>
-        <SystemConnection health={health} />
+        <SystemConnection health={health} mqttConnected={mqttConnected} socketStatus={socketStatus} />
       </div>
 
       <VoiceAssistantPanel
         backendAvailable={!!health.data && !backendUnavailable}
         controlsUnavailable={!!unavailableReason}
         reports={reportedDevices}
-        reportsUnavailable={!health.data || backendUnavailable || devicesUnavailable}
+        reportsUnavailable={!live && (!health.data || backendUnavailable || devicesUnavailable)}
       />
 
       <section id="devices" tabIndex={-1} aria-labelledby="devices-heading">
@@ -117,7 +121,7 @@ export default function HomePage() {
             unit="°C"
             value={readings?.temperature.value}
             lastUpdatedAt={readings?.temperature.lastUpdatedAt}
-            stale={isStaleReading(readings?.temperature.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
+            staleAfterMs={sensorStaleAfterMs}
           />
           <SensorReading
             title="Humidity"
@@ -125,7 +129,7 @@ export default function HomePage() {
             unit="%"
             value={readings?.humidity.value}
             lastUpdatedAt={readings?.humidity.lastUpdatedAt}
-            stale={isStaleReading(readings?.humidity.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
+            staleAfterMs={sensorStaleAfterMs}
           />
           <SensorReading
             title="Motion"

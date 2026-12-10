@@ -1,13 +1,20 @@
-import { RadioTower, Server } from "lucide-react";
+import { Activity, RadioTower, Server } from "lucide-react";
 import type { useGetHealth } from "@/api/health/queries";
 import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";
+import type { getSocketStatus } from "@/config/socket";
 
-export function SystemConnection({ health }: { health: ReturnType<typeof useGetHealth> }) {
+interface SystemConnectionProps {
+  health: ReturnType<typeof useGetHealth>;
+  mqttConnected: boolean | undefined;
+  socketStatus: ReturnType<typeof getSocketStatus>;
+}
+
+export function SystemConnection({ health, mqttConnected, socketStatus }: SystemConnectionProps) {
   const isUnavailable = health.isError || health.isPaused;
   const isChecking = health.isPending && !health.isPaused;
   const apiConnected = isUnavailable ? false : health.data && health.data.status === "ok";
-  const mqttConnected = apiConnected ? health.data?.mqtt?.connected : undefined;
+  const realtimeLabel = isUnavailable && socketStatus !== "Live" ? "Offline" : socketStatus;
   const outage = isUnavailable
     ? "Can't reach the backend. HomeSync will check again automatically."
     : mqttConnected === false
@@ -17,12 +24,20 @@ export function SystemConnection({ health }: { health: ReturnType<typeof useGetH
     {
       label: "Backend API",
       icon: Server,
-      connected: apiConnected,
+      labelText: isChecking ? "Checking…" : apiConnected ? "Connected" : "Disconnected",
+      positive: apiConnected,
     },
     {
       label: "MQTT broker",
       icon: RadioTower,
-      connected: mqttConnected,
+      labelText: mqttConnected === undefined ? "Unknown" : mqttConnected ? "Connected" : "Disconnected",
+      positive: mqttConnected,
+    },
+    {
+      label: "Real-time",
+      icon: Activity,
+      labelText: realtimeLabel,
+      positive: socketStatus === "Live",
     },
   ];
 
@@ -30,7 +45,7 @@ export function SystemConnection({ health }: { health: ReturnType<typeof useGetH
     <section aria-label="Connection status" className="border-y border-border">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
         <dl className="grid gap-x-5 gap-y-1 py-1 sm:flex sm:flex-wrap">
-          {connections.map(({ label, icon: Icon, connected }) => (
+          {connections.map(({ label, icon: Icon, labelText, positive }) => (
             <div key={label} className="flex items-center gap-2">
               <dt className="flex items-center gap-2 text-sm font-medium">
                 <Icon aria-hidden="true" size={17} className="shrink-0 text-muted-foreground" />
@@ -38,14 +53,8 @@ export function SystemConnection({ health }: { health: ReturnType<typeof useGetH
               </dt>
               <dd>
                 <span role="status">
-                  <StatusIndicator tone={connected ? "positive" : "neutral"}>
-                    {isChecking
-                      ? "Checking…"
-                      : connected === undefined
-                        ? "Unknown"
-                        : connected
-                          ? "Connected"
-                          : "Disconnected"}
+                  <StatusIndicator tone={positive ? "positive" : "neutral"}>
+                    {labelText}
                   </StatusIndicator>
                 </span>
               </dd>

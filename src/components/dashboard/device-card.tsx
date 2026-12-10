@@ -1,5 +1,5 @@
 import { Info, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useId, useRef } from "react";
+import { memo, useId, useRef } from "react";
 import { getDeviceCommandError, useSendDeviceCommand } from "@/api/devices/queries";
 import { LastReported } from "@/components/dashboard/last-reported";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ interface DeviceCardProps {
   unavailableReason: string | null;
 }
 
-export function DeviceCard({
+export const DeviceCard = memo(function DeviceCard({
   id,
   title,
   icon: Icon,
@@ -46,18 +46,16 @@ export function DeviceCard({
   const stateLabel = reportedState ? stateLabels[reportedState] : "Not synced";
   const error = command.result instanceof Error ? getDeviceCommandError(command.result) : null;
   let progress = "";
-  if (command.isPending && command.result === null) {
-    progress = "Sending…";
-  } else if (isPending || (command.isPending && command.result === "accepted")) {
+  if (isPending) {
     progress = "Confirming…";
-  } else if (command.isPending) {
-    progress = "Checking…";
+  } else if (command.isPending && command.result === null) {
+    progress = "Sending…";
   }
   const timeout = !progress && lastCommand?.status === "timeout"
     ? "No confirmation in time. The device may still have changed."
     : null;
   const detailLabel = progress || (error ? "Command issue" : "Details");
-  const showErrorWarning = detailLabel === "Command issue";
+  const showWarning = !!timeout || detailLabel === "Command issue";
 
   async function sendCommand(action: DeviceAction) {
     if (controlsDisabled || submitting.current) return;
@@ -130,10 +128,10 @@ export function DeviceCard({
         >
           <span
             className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${
-              showErrorWarning ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground"
+              showWarning ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground"
             }`}
           >
-            {showErrorWarning
+            {showWarning
               ? <TriangleAlert size={14} aria-hidden="true" />
               : <Info size={14} aria-hidden="true" />}
             {detailLabel}
@@ -158,4 +156,4 @@ export function DeviceCard({
       </p>
     </Card>
   );
-}
+});
