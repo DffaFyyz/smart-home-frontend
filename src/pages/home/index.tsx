@@ -3,7 +3,7 @@ import { useGetDevices } from "@/api/devices/queries";
 import { useGetHealth } from "@/api/health/queries";
 import { useGetSensors } from "@/api/sensors/queries";
 import { DeviceCard } from "@/components/dashboard/device-card";
-import { SensorCard } from "@/components/dashboard/sensor-card";
+import { SensorReading } from "@/components/dashboard/sensor-reading";
 import { SystemConnection } from "@/components/dashboard/system-connection";
 import { VoiceAssistantPanel } from "@/components/dashboard/voice-assistant-panel";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -21,12 +21,11 @@ function isStaleReading(timestamp: string | null | undefined, checkedAt: number)
 }
 
 const devices = [
-  { id: "light", title: "Light", description: "Lighting", icon: Lightbulb, actions: powerActions },
-  { id: "fan", title: "Fan", description: "Ventilation", icon: Fan, actions: powerActions },
+  { id: "light", title: "Light", icon: Lightbulb, actions: powerActions },
+  { id: "fan", title: "Fan", icon: Fan, actions: powerActions },
   {
     id: "door",
-    title: "Front Door",
-    description: "Access control",
+    title: "Front door",
     icon: DoorClosed,
     actions: {
       active: { action: "OPEN", label: "Open" },
@@ -44,94 +43,45 @@ export default function HomePage() {
   const sensorsUnavailable = sensorsQuery.isError || sensorsQuery.isPaused;
   const devicesUnavailable = devicesQuery.isError || devicesQuery.isPaused;
   let unavailableReason: string | null = null;
-  if (health.isError || health.isPaused) {
-    unavailableReason = "Controls unavailable: backend connection could not be verified.";
+  const backendUnavailable = health.isError || health.isPaused;
+  const brokerDisconnected = health.data?.mqtt.connected === false ||
+    devicesQuery.data?.mqtt.connected === false;
+  if (backendUnavailable) {
+    unavailableReason = "Device controls need a connection to the backend.";
   } else if (!health.data) {
     unavailableReason = "Checking connection before enabling controls…";
-  } else if (!health.data.mqtt.connected || devicesQuery.data?.mqtt.connected === false) {
-    unavailableReason = "Controls unavailable: MQTT broker disconnected.";
+  } else if (brokerDisconnected) {
+    unavailableReason = "Device controls need a connection to the MQTT broker.";
   } else if (devicesUnavailable || !reportedDevices) {
-    unavailableReason = "Controls unavailable: device status could not be verified.";
+    unavailableReason = "Device controls need an up-to-date device list.";
   }
-  const sensorNotice = sensorsUnavailable
-    ? readings
-      ? "Sensor updates unavailable. Showing last known readings."
-      : "Sensor readings unavailable. Retrying automatically."
-    : sensorsQuery.isPending
-      ? "Loading sensor readings…"
-      : sensorsQuery.data?.mqtt.connected === false
-        ? "MQTT broker disconnected. Showing last known readings."
-        : null;
-  const deviceNotice = devicesUnavailable
-    ? reportedDevices
-      ? "Device updates unavailable. Showing last known states."
-      : "Device states unavailable. Retrying automatically."
-    : devicesQuery.isPending
-      ? "Loading device states…"
-      : devicesQuery.data?.mqtt.connected === false
-        ? "MQTT broker disconnected. Showing last known states."
-        : null;
+  const sensorNotice = sensorsUnavailable || sensorsQuery.data?.mqtt.connected === false
+    ? readings && Object.values(readings).some(({ value }) => value !== null)
+      ? "Showing last reported readings."
+      : sensorsUnavailable && !backendUnavailable ? "Sensor readings unavailable." : null
+    : sensorsQuery.isPending ? "Loading sensor readings…" : null;
+  const deviceNotice = devicesUnavailable || devicesQuery.data?.mqtt.connected === false
+    ? reportedDevices?.some(({ lastReportedState }) => lastReportedState !== null)
+      ? "Showing last reported states."
+      : devicesUnavailable && !backendUnavailable ? "Device states unavailable." : null
+    : devicesQuery.isPending ? "Loading device states…" : null;
 
   return (
-    <main id="main-content" tabIndex={-1} className="page-container space-y-8 pb-16 pt-10 sm:space-y-10 sm:pt-14">
-      <section
-        id="overview"
-        tabIndex={-1}
-        aria-labelledby="overview-heading"
-      >
-        <h1 id="overview-heading" className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Home Overview
-        </h1>
-        <p className="mt-3 max-w-prose leading-relaxed text-muted-foreground sm:text-lg">
-          Monitor and manage your smart home in one place.
-        </p>
-      </section>
+    <main id="main-content" tabIndex={-1} className="page-container space-y-8 pb-16 pt-6 sm:pt-10">
+      <div id="overview" tabIndex={-1} className="space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Home overview</h1>
+        <SystemConnection health={health} />
+      </div>
 
-      <SystemConnection health={health} />
-
-      <section id="environment" aria-labelledby="environment-heading">
-        <SectionHeading
-          id="environment-heading"
-          title="Environment"
-          description="Latest sensor readings from your home."
-        />
-        <div role="status">
-          {sensorNotice ? (
-            <p className="mt-2 text-sm font-medium text-muted-foreground">{sensorNotice}</p>
-          ) : null}
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <SensorCard
-            title="Temperature"
-            icon={Thermometer}
-            unit="°C"
-            value={readings?.temperature.value}
-            lastUpdatedAt={readings?.temperature.lastUpdatedAt}
-            stale={isStaleReading(readings?.temperature.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
-          />
-          <SensorCard
-            title="Humidity"
-            icon={Droplets}
-            unit="%"
-            value={readings?.humidity.value}
-            lastUpdatedAt={readings?.humidity.lastUpdatedAt}
-            stale={isStaleReading(readings?.humidity.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
-          />
-          <SensorCard
-            title="Motion"
-            icon={Radar}
-            value={readings?.motion.value}
-            lastUpdatedAt={readings?.motion.lastUpdatedAt}
-          />
-        </div>
-      </section>
+      <VoiceAssistantPanel
+        backendAvailable={!!health.data && !backendUnavailable}
+        controlsUnavailable={!!unavailableReason}
+        reports={reportedDevices}
+        reportsUnavailable={!health.data || backendUnavailable || devicesUnavailable}
+      />
 
       <section id="devices" tabIndex={-1} aria-labelledby="devices-heading">
-        <SectionHeading
-          id="devices-heading"
-          title="My Devices"
-          description="Last reported states and controls for your devices."
-        />
+        <SectionHeading id="devices-heading" title="Devices" />
         <div role="status">
           {deviceNotice ? (
             <p className="mt-2 text-sm font-medium text-muted-foreground">{deviceNotice}</p>
@@ -153,12 +103,38 @@ export default function HomePage() {
         </div>
       </section>
 
-      <VoiceAssistantPanel
-        backendAvailable={!!health.data && !health.isError && !health.isPaused}
-        controlsUnavailable={unavailableReason}
-        reports={reportedDevices}
-        reportsUnavailable={!health.data || health.isError || health.isPaused || devicesUnavailable}
-      />
+      <section id="environment" aria-labelledby="environment-heading">
+        <SectionHeading id="environment-heading" title="Environment" />
+        <div role="status">
+          {sensorNotice ? (
+            <p className="mt-2 text-sm font-medium text-muted-foreground">{sensorNotice}</p>
+          ) : null}
+        </div>
+        <div className="mt-4 grid divide-y divide-border rounded-lg border border-border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
+          <SensorReading
+            title="Temperature"
+            icon={Thermometer}
+            unit="°C"
+            value={readings?.temperature.value}
+            lastUpdatedAt={readings?.temperature.lastUpdatedAt}
+            stale={isStaleReading(readings?.temperature.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
+          />
+          <SensorReading
+            title="Humidity"
+            icon={Droplets}
+            unit="%"
+            value={readings?.humidity.value}
+            lastUpdatedAt={readings?.humidity.lastUpdatedAt}
+            stale={isStaleReading(readings?.humidity.lastUpdatedAt, sensorsQuery.dataUpdatedAt)}
+          />
+          <SensorReading
+            title="Motion"
+            icon={Radar}
+            value={readings?.motion.value}
+            lastUpdatedAt={readings?.motion.lastUpdatedAt}
+          />
+        </div>
+      </section>
     </main>
   );
 }

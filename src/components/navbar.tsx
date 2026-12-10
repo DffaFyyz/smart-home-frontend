@@ -5,8 +5,8 @@ import { appName } from "@/constants/app";
 
 const navigation = [
   { href: "#overview", label: "Overview" },
+  { href: "#voice-assistant", label: "Voice assistant" },
   { href: "#devices", label: "Devices" },
-  { href: "#voice-assistant", label: "Voice Assistant" },
 ];
 
 export default function Navbar() {

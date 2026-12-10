@@ -1,9 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import { LastReported } from "@/components/dashboard/last-reported";
-import { Card } from "@/components/ui/card";
 import type { MotionState } from "@/types/sensors";
 
-interface SensorCardProps {
+interface SensorReadingProps {
   title: string;
   icon: LucideIcon;
   value?: number | MotionState | null;
@@ -12,30 +11,30 @@ interface SensorCardProps {
   stale?: boolean;
 }
 
-export function SensorCard({
+export function SensorReading({
   title,
   icon: Icon,
   value = null,
   unit,
   lastUpdatedAt,
   stale = false,
-}: SensorCardProps) {
+}: SensorReadingProps) {
   const displayValue =
     value === "DETECTED" ? "Detected" : value === "CLEAR" ? "Clear" : value ?? "—";
 
   return (
-    <Card>
+    <div className="min-w-0 px-4 py-3 sm:px-5">
       <h3 className="flex items-center gap-2 text-sm font-medium">
         <Icon aria-hidden="true" size={19} className="shrink-0 text-accent-foreground" />
         {title}
       </h3>
-      <p className="mb-1 mt-4 min-h-9 break-words text-3xl font-semibold tabular-nums tracking-tight">
+      <p className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight">
         {displayValue}
         {typeof value === "number" && unit ? (
-          <span className="ml-1 text-lg font-medium text-muted-foreground">{unit}</span>
+          <span className="ml-1 text-base font-medium text-muted-foreground">{unit}</span>
         ) : null}
       </p>
       <LastReported timestamp={lastUpdatedAt} fallback="Awaiting data" stale={stale} />
-    </Card>
+    </div>
   );
 }

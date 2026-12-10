@@ -11,7 +11,7 @@ import type { DeviceReport } from "@/types/devices";
 const devices = {
   light: { name: "Light", icon: Lightbulb },
   fan: { name: "Fan", icon: Fan },
-  door: { name: "Front Door", icon: DoorClosed },
+  door: { name: "Front door", icon: DoorClosed },
 };
 const actions = { ON: "Turn on", OFF: "Turn off", OPEN: "Open", CLOSE: "Close" };
 const states = { ON: "On", OFF: "Off", OPEN: "Open", CLOSED: "Closed" };
@@ -20,14 +20,9 @@ const confirmation = {
   confirmed: "Device confirmed",
   timeout: "Device not confirmed",
 };
-const examples = [
-  "Turn on the light", "Turn off the light", "Turn on the fan",
-  "Switch the fan off", "Open the door", "Close the door",
-];
-
 interface VoiceAssistantPanelProps {
   backendAvailable: boolean;
-  controlsUnavailable: string | null;
+  controlsUnavailable: boolean;
   reports?: DeviceReport[];
   reportsUnavailable: boolean;
 }
@@ -43,12 +38,14 @@ export function VoiceAssistantPanel({
     ? health.data ?? "unknown"
     : "unknown";
   const readiness = {
-    ready: "Model ready",
-    loading: "Model loading",
-    unavailable: "Speech service unavailable",
-    unknown: "Speech readiness unknown",
+    ready: "Ready",
+    loading: "Starting speech recognition…",
+    unavailable: "Speech recognition unavailable",
+    unknown: health.isPending ? "Checking speech recognition…" : "Speech status unknown",
   }[modelStatus];
-  const blockedReason = controlsUnavailable ?? (modelStatus === "ready" ? null : readiness);
+  const blockedReason = controlsUnavailable
+    ? "Voice commands are paused."
+    : modelStatus === "ready" ? null : readiness;
   const upload = useSendVoiceCommand();
   const uploadInFlight = useRef(false);
   const recording = useMicrophoneRecording(blockedReason, (audio) => {
@@ -64,13 +61,14 @@ export function VoiceAssistantPanel({
   const isFinishing = recording.phase === "finishing";
   const isProcessing = upload.isPending;
   const result = upload.data?.result;
+  const showOutput = isProcessing || !!upload.data || upload.isError;
   const command = result?.command;
   const device = command && devices[command.device];
   const report = command && reports?.find(({ id }) => id === command.device);
   const lastCommand = report?.lastCommand;
   const RecorderIcon = isRecording ? Square : isFinishing || isProcessing ? LoaderCircle : Mic;
   const buttonLabel = {
-    idle: isProcessing ? "Processing audio…" : "Tap to speak",
+    idle: isProcessing ? "Transcribing…" : "Start recording",
     permission: "Waiting for microphone permission…",
     recording: "Stop recording",
     finishing: "Preparing recording…",
@@ -87,55 +85,59 @@ export function VoiceAssistantPanel({
 
   return (
     <section id="voice-assistant" tabIndex={-1} aria-labelledby="voice-heading">
-      <Card className="border-l-2 border-l-primary">
-        <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
-          <SectionHeading
-            id="voice-heading"
-            title="Voice Assistant"
-            description="Powered by Faster-Whisper"
-          />
+      <Card className="border-t-2 border-t-primary">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
+          <SectionHeading id="voice-heading" title="Voice assistant" />
           <div role="status">
-            <StatusIndicator tone={modelStatus === "ready" ? "positive" : "neutral"}>
-              {readiness}
+            <StatusIndicator tone={!blockedReason ? "positive" : "neutral"}>
+              {controlsUnavailable ? "Voice commands paused" : readiness}
             </StatusIndicator>
           </div>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)]">
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-border px-3 py-4 text-center">
+        <div className="mt-4 grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-x-6">
+          <div>
             <Button
-              className="size-16 !rounded-full !p-0"
-              aria-label={buttonLabel}
-              aria-describedby="voice-control-message"
+              className="min-h-12 max-w-full touch-manipulation !whitespace-normal text-left"
+              aria-describedby="voice-instructions voice-control-message"
               disabled={!isRecording && (recording.phase !== "idle" || isProcessing || !!blockedReason)}
               onClick={toggleRecording}
             >
-              <RecorderIcon size={26} aria-hidden="true" className={isFinishing || isProcessing ? "motion-safe:animate-spin" : undefined} />
+              <RecorderIcon
+                size={19}
+                aria-hidden="true"
+                className={isFinishing || isProcessing ? "shrink-0 motion-safe:animate-spin" : "shrink-0"}
+              />
+              {buttonLabel}
             </Button>
-            <span className="text-sm font-medium" role="status">{buttonLabel}</span>
-            {isRecording ? (
-              <div className="flex flex-wrap items-center justify-center gap-x-3">
-                <span className="text-sm tabular-nums text-accent-foreground" role="timer">
-                  {(Math.min(recording.elapsedMs, recordingLimitMs) / 1000).toFixed(1)} / 9 s
-                </span>
-                <Button variant="secondary" onClick={recording.cancel}>Cancel</Button>
-              </div>
-            ) : null}
-            <div id="voice-control-message" role="status" className="text-sm text-muted-foreground">
-              {recording.error ?? controlsUnavailable}
-            </div>
           </div>
+          <div id="voice-instructions" className="self-center text-sm">
+            <p>Try saying <strong className="font-semibold">"Turn on the light."</strong></p>
+            <p className="mt-0.5 text-muted-foreground">Stop recording to see what HomeSync heard.</p>
+          </div>
+        </div>
+        <div id="voice-control-message" role="status" className="text-sm text-muted-foreground">
+          {isRecording ? <span className="sr-only">Recording started.</span> : null}
+          {recording.error ? <p className="mt-3">{recording.error}</p> : null}
+        </div>
+        {isRecording ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3">
+            <span className="text-sm tabular-nums text-accent-foreground" role="timer">
+              {(Math.min(recording.elapsedMs, recordingLimitMs) / 1000).toFixed(1)} / 9 s
+            </span>
+            <Button variant="secondary" onClick={recording.cancel}>Cancel</Button>
+          </div>
+        ) : null}
 
-          <div className="min-w-0 rounded-lg bg-background px-4 py-4 text-sm">
-            <h3 className="font-medium">Transcription</h3>
-            <div role="status" className="mt-1 space-y-2">
-              <p className="break-words text-muted-foreground">
-                {isProcessing
-                  ? "Transcribing your recording…"
-                  : result
-                    ? result.transcription || "No speech detected."
-                    : "Your transcript will appear here."}
-              </p>
+        <div role="status">
+          {showOutput ? (
+            <div className="mt-4 min-w-0 space-y-2 rounded-lg bg-background px-4 py-3 text-sm">
+              <h3 className="font-medium">{isProcessing || result ? "What HomeSync heard" : "Voice command"}</h3>
+              {isProcessing || result ? (
+                <p className="break-words text-muted-foreground">
+                  {isProcessing ? "Transcribing your recording…" : result?.transcription || "No speech detected."}
+                </p>
+              ) : null}
               {command && device ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                   <device.icon size={16} aria-hidden="true" />
@@ -156,24 +158,13 @@ export function VoiceAssistantPanel({
                     Latest tracked command: {reportsUnavailable
                       ? "Status unavailable"
                       : lastCommand
-                        ? `${actions[lastCommand.action]} — ${confirmation[lastCommand.status]}`
+                        ? `${actions[lastCommand.action]} (${confirmation[lastCommand.status].toLowerCase()})`
                         : "None reported yet"}
                   </p>
                 </div>
               ) : null}
             </div>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
-          <h3 className="font-medium text-foreground">Try saying</h3>
-          <ul className="flex flex-wrap gap-1.5">
-            {examples.map((example) => (
-              <li key={example} className="rounded-full border border-border px-2.5 py-0.5">
-                {example}
-              </li>
-            ))}
-          </ul>
+          ) : null}
         </div>
       </Card>
     </section>

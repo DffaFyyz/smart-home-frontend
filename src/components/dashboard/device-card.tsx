@@ -22,7 +22,6 @@ interface Action {
 interface DeviceCardProps {
   id: DeviceId;
   title: string;
-  description: string;
   icon: LucideIcon;
   actions: { active: Action; inactive: Action };
   report?: DeviceReport;
@@ -32,7 +31,6 @@ interface DeviceCardProps {
 export function DeviceCard({
   id,
   title,
-  description,
   icon: Icon,
   actions,
   report,
@@ -58,9 +56,7 @@ export function DeviceCard({
   const timeout = !progress && lastCommand?.status === "timeout"
     ? "No confirmation in time. The device may still have changed."
     : null;
-  const detailLabel = unavailableReason
-    ? "Unavailable"
-    : progress || (error ? "Command issue" : "Details");
+  const detailLabel = progress || (error ? "Command issue" : "Details");
   const showErrorWarning = detailLabel === "Command issue";
 
   async function sendCommand(action: DeviceAction) {
@@ -76,11 +72,17 @@ export function DeviceCard({
   }
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${isActive ? "bg-accent text-accent-foreground" : "bg-background text-muted-foreground"}`}>
-          <Icon aria-hidden="true" size={20} />
-        </span>
+    <Card className="flex flex-col !py-4 sm:!py-5">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${isActive ? "bg-accent text-accent-foreground" : "bg-background text-muted-foreground"}`}>
+            <Icon aria-hidden="true" size={18} />
+          </span>
+          <div>
+            <h3 className="font-semibold">{title}</h3>
+            <StatusIndicator tone={isActive ? "positive" : "neutral"}>{stateLabel}</StatusIndicator>
+          </div>
+        </div>
         {reportedState ? (
           <button
             type="button"
@@ -121,14 +123,11 @@ export function DeviceCard({
           </div>
         )}
       </div>
-      <h3 className="mt-3 font-semibold">{title}</h3>
-      <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       <details className="mt-3 border-t border-border pt-2">
         <summary
           aria-label={`${title}: ${stateLabel}, ${detailLabel === "Details" ? "details" : `${detailLabel}, show details`}`}
-          className="flex min-h-7 cursor-pointer touch-manipulation list-none items-center justify-between gap-2 rounded hover:bg-background [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
+          className="flex min-h-7 cursor-pointer touch-manipulation list-none items-center gap-2 rounded hover:bg-background [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
         >
-          <StatusIndicator tone={isActive ? "positive" : "neutral"}>{stateLabel}</StatusIndicator>
           <span
             className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${
               showErrorWarning ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground"
